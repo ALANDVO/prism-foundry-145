@@ -43,3 +43,14 @@ func TestSelectAvailablePreservesPriorityOrder(t *testing.T) {
 		t.Fatalf("expected priority order to pick primary, got %q ok=%v", id, ok)
 	}
 }
+
+func TestSelectDefaultProviderReturnsAvailable(t *testing.T) {
+	// codex-a is at capacity, codex-b is not, so codex-b should be selected
+	id, ok := SelectDefaultProvider()
+	if !ok {
+		t.Fatal("expected SelectDefaultProvider to return available provider")
+	}
+	if id != "codex-b" {
+		t.Fatalf("expected codex-b (first non-capacity), got %q", id)
+	}
+}
