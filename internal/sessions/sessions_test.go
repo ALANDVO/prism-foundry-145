@@ -67,3 +67,42 @@ func TestVerifySessionID(t *testing.T) {
 		t.Fatal("expected true for path with non-nil channel")
 	}
 }
+
+func TestRefreshDuplicatePathsInWant(t *testing.T) {
+	sm := NewSessionManager()
+	// Refresh with duplicate paths in want should not panic and should only create one entry.
+	sm.refresh([]string{"file1.txt", "file1.txt", "file2.txt"})
+	// After refresh, there should be entries for file1.txt and file2.txt, but file1.txt should have only one channel.
+	if _, ok := sm.parsing["file1.txt"]; !ok {
+		t.Fatal("expected file1.txt entry to exist")
+	}
+	if _, ok := sm.parsing["file2.txt"]; !ok {
+		t.Fatal("expected file2.txt entry to exist")
+	}
+	// Publish should not panic with duplicate paths.
+	sm.publish(map[string][]byte{
+		"file1.txt": []byte("result1"),
+		"file2.txt": []byte("result2"),
+	})
+	// After publish, parsing map should be cleaned up.
+	if _, ok := sm.parsing["file1.txt"]; ok {
+		t.Fatal("expected file1.txt entry to be removed after publish")
+	}
+	if _, ok := sm.parsing["file2.txt"]; ok {
+		t.Fatal("expected file2.txt entry to be removed after publish")
+	}
+}
+
+func TestPublishDuplicatePaths(t *testing.T) {
+	sm := NewSessionManager()
+	// Set up parsing entries manually to simulate duplicate path scenario.
+	sm.parsing["test.txt"] = &parsedFile{path: "test.txt", ch: make(chan []byte, 1)}
+	// Publish with the same path should not panic.
+	sm.publish(map[string][]byte{
+		"test.txt": []byte("result"),
+	})
+	// Entry should be cleaned up.
+	if _, ok := sm.parsing["test.txt"]; ok {
+		t.Fatal("expected entry to be removed after publish")
+	}
+}
