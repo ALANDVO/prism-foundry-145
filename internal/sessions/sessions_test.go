@@ -106,3 +106,39 @@ func TestPublishDuplicatePaths(t *testing.T) {
 		t.Fatal("expected entry to be removed after publish")
 	}
 }
+
+func TestPublishWithMixedPaths(t *testing.T) {
+	sm := NewSessionManager()
+
+	// Set up parsing entries: some with channels, one with nil channel.
+	sm.parsing["valid.txt"] = &parsedFile{path: "valid.txt", ch: make(chan []byte, 1)}
+	sm.parsing["nilchan.txt"] = &parsedFile{path: "nilchan.txt"} // ch is nil
+	// "unknown.txt" is not in the parsing map.
+
+	// Publish results for all scenarios.
+	sm.publish(map[string][]byte{
+		"valid.txt":      []byte("valid result"),
+		"nilchan.txt":    []byte("nil channel result"),
+		"unknown.txt":    []byte("unknown result"),
+		"another_valid":  []byte("another valid result"),
+	})
+
+	// "valid.txt" entry should be removed after publish.
+	if _, ok := sm.parsing["valid.txt"]; ok {
+		t.Error("expected valid.txt entry to be removed after publish")
+	}
+
+	// "nilchan.txt" entry should be removed after publish (nil channel guard).
+	if _, ok := sm.parsing["nilchan.txt"]; ok {
+		t.Error("expected nilchan.txt entry to be removed after publish")
+	}
+
+	// "unknown.txt" was never in the map, so it should still be absent.
+	// (No entry to check; just verify no panic occurred.)
+
+	// "another_valid" was not in the parsing map, so it should have been skipped.
+	// Verify the remaining entries.
+	if _, ok := sm.parsing["nilchan.txt"]; ok {
+		t.Error("unexpected entry still present")
+	}
+}
